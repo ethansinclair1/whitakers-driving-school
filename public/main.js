@@ -150,10 +150,10 @@ function map(){
   let tiles=''
   for(let i=Math.floor((cx-w/2)/256);i<=Math.floor((cx+w/2)/256);i++){
     for(let j=Math.floor((cy-h/2)/256);j<=Math.floor((cy+h/2)/256);j++){
-      tiles+='<image href="https://a.basemaps.cartocdn.com/light_nolabels/11/'+i+'/'+j+'.png" x="'+(256*i-cx+w/2)+'" y="'+(256*j-cy+h/2)+'" width="256.3" height="256.3"/>'
+      tiles+='<image href="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/11/'+j+'/'+i+'" x="'+(256*i-cx+w/2)+'" y="'+(256*j-cy+h/2)+'" width="256.3" height="256.3"/>'
     }
   }
-  root.innerHTML='<svg viewBox="0 0 720 440" role="img" aria-label="Five miles around Guiseley">'+tiles+'<circle cx="360" cy="220" r="'+radius+'" fill="#174bea" fill-opacity=".13" stroke="#1649eb" stroke-width="4"/></svg><div style="text-align:right;background:white;padding:3px 9px;font-size:12px"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · <a href="https://carto.com/attributions">CARTO</a></div>'
+  root.innerHTML='<svg viewBox="0 0 720 440" role="img" aria-label="Five miles around Guiseley">'+tiles+'<circle cx="360" cy="220" r="'+radius+'" fill="#174bea" fill-opacity=".13" stroke="#71cfff" stroke-width="4"/></svg><div style="text-align:right;background:white;padding:3px 9px;font-size:12px"><a href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9">Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community</a></div>'
   $('#check').onsubmit=async e=>{
     e.preventDefault()
     const answer=$('#answer')
