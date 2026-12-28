@@ -28,17 +28,17 @@ function show(html){
 $('#close').onclick=()=>{chosen='';modal.close()}
 modal.oncancel=()=>chosen=''
 function login(kind){
-  const join=kind==='join', staff=kind==='staff'
-  show('<h2>'+(join?'Create account':staff?'Instructor sign in':'Welcome back')+'</h2>'+
+  const join=kind==='join'
+  show('<h2>'+(join?'Sign up':'Welcome back')+'</h2>'+
     (chosen?'<p>'+when(chosen)+'</p>':'')+
     '<form data-action="'+(join?'join':'login')+'">'+
-    (join?'<label>Full name<input name="name" autocomplete="name" maxlength="70" required></label><label>Pick-up postcode<input name="postcode" value="'+clean(code)+'" autocomplete="postal-code" placeholder="LS6 3AB" required></label>':'')+
-    '<label>'+(staff?'Username':'Email')+'<input type="'+(staff?'text':'email')+'" name="email" autocomplete="username" required></label>'+
+    (join?'<label>Full name<input name="name" autocomplete="name" maxlength="70" required></label><label>Pick-up postcode<input name="postcode" value="'+clean(code)+'" autocomplete="postal-code" placeholder="LS20 8BX" required></label>':'')+
+    '<label>'+(join?'Email':'Email or username')+'<input type="'+(join?'email':'text')+'" name="email" autocomplete="username" required></label>'+
     '<label>Password<input type="password" name="password" required autocomplete="'+(join?'new':'current')+'" '+(join?'minlength="10" placeholder="At least 10 characters"':'')+'></label>'+
     (join?'<small>We store your account and postcode for lesson requests. Your instructor can see your details when you book.</small>':'')+
-    '<button class="primary">'+(join?'Create account':'Sign in')+'</button></form>'+
-    (staff?'':'<button id="switch">'+(join?'Already registered? Sign in':'Create an account')+'</button>'))
-  if(!staff) $('#switch').onclick=()=>login(join?'login':'join')
+    '<button class="primary">'+(join?'Sign up':'Sign in')+'</button></form>'+
+    '<button type="button" disabled style="width:100%;margin:0 0 14px">Continue with Google · unavailable</button><button id="switch">'+(join?'Already registered? Sign in':'Create an account')+'</button>')
+  $('#switch').onclick=()=>login(join?'login':'join')
 }
 function select(slot){
   chosen=slot
@@ -101,7 +101,7 @@ function dashboard(){
   const u=data.user
   $('#home').hidden=!!u
   $('#desk').hidden=!u
-  $('#account').innerHTML=u?'<button id="mine">'+(u.admin?'Instructor':'My lessons')+'</button><button id="out">Sign out</button>':'<button id="in">Sign in</button><button id="join">Create account</button>'
+  $('#account').innerHTML=u?'<button id="mine">'+(u.admin?'Instructor':'My lessons')+'</button><button id="out">Sign out</button>':'<button id="in">Sign in</button><button id="join">Sign up</button>'
   if(!u){
     $('#desk').innerHTML=''
     $('#in').onclick=()=>login('login')
@@ -128,7 +128,7 @@ modal.onsubmit=async e=>{
     const result=await api(body)
     modal.close()
     await refresh()
-    if(['login','join'].includes(action)&&chosen) return select(chosen)
+    if(['login','join'].includes(action)&&chosen&&!data.user?.admin) return select(chosen)
     chosen=''
     $('#desk').scrollIntoView()
     notify(result.synced===false?'Saved. Close the desktop CSV to allow updates.':({login:'Signed in',join:'Account created',request:'Request sent',block:'Time blocked',accept:'Lesson confirmed',decline:'Request declined',cancel:'Time released'})[action])
@@ -138,9 +138,9 @@ modal.onsubmit=async e=>{
     if(!modal.open) notify('Please refresh to see your latest bookings.')
   }
 }
-$('#staff').onclick=()=>login('staff')
+
 function map(){
-  const lat=53.8003, lon=-1.5498, rad=Math.PI/180
+  const lat=53.876, lon=-1.715, rad=Math.PI/180
   const size=256*2**11
   const x=l=>size*(l+180)/360
   const y=l=>size*(1-Math.asinh(Math.tan(l*rad))/Math.PI)/2
@@ -150,16 +150,13 @@ function map(){
   let tiles=''
   for(let i=Math.floor((cx-w/2)/256);i<=Math.floor((cx+w/2)/256);i++){
     for(let j=Math.floor((cy-h/2)/256);j<=Math.floor((cy+h/2)/256);j++){
-      tiles+='<image href="https://tile.openstreetmap.org/11/'+i+'/'+j+'.png" x="'+(256*i-cx+w/2)+'" y="'+(256*j-cy+h/2)+'" width="256.3" height="256.3"/>'
+      tiles+='<image href="https://a.basemaps.cartocdn.com/light_nolabels/11/'+i+'/'+j+'.png" x="'+(256*i-cx+w/2)+'" y="'+(256*j-cy+h/2)+'" width="256.3" height="256.3"/>'
     }
   }
-  const places=[['Headingley',53.82,-1.578],['Pudsey',53.796,-1.663],['Roundhay',53.837,-1.497],['Morley',53.745,-1.603],['Garforth',53.792,-1.388],['Horsforth',53.84,-1.64],['Rothwell',53.75,-1.48],['Adel',53.855,-1.585]]
-  const labels=places.map(([n,a,b])=>'<text x="'+(360+x(b)-cx)+'" y="'+(220+y(a)-cy)+'" font-size="16" text-anchor="middle">'+n+'</text>').join('')
-  root.innerHTML='<svg viewBox="0 0 720 440" role="img" aria-label="Five miles around Leeds Town Hall">'+labels+tiles+'<circle cx="360" cy="220" r="'+radius+'" fill="#174bea" fill-opacity=".13" stroke="#1649eb" stroke-width="4"/><circle cx="360" cy="220" r="10" fill="#174bea" stroke="white" stroke-width="4"/><rect x="276" y="237" width="168" height="32" rx="6" fill="#101e37"/><text x="360" y="259" font-size="18" fill="white" text-anchor="middle">Leeds Town Hall</text><circle id="pin" r="0" fill="#ed6617" stroke="white" stroke-width="3"/></svg><div style="text-align:right;background:white;padding:3px 9px;font-size:12px"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></div>'
+  root.innerHTML='<svg viewBox="0 0 720 440" role="img" aria-label="Five miles around Guiseley">'+tiles+'<circle cx="360" cy="220" r="'+radius+'" fill="#174bea" fill-opacity=".13" stroke="#1649eb" stroke-width="4"/></svg><div style="text-align:right;background:white;padding:3px 9px;font-size:12px"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · <a href="https://carto.com/attributions">CARTO</a></div>'
   $('#check').onsubmit=async e=>{
     e.preventDefault()
-    const answer=$('#answer'),pin=$('#pin')
-    pin.setAttribute('r',0)
+    const answer=$('#answer')
     code=$('#check input').value.toUpperCase().replaceAll(' ','')
     if(!/^[A-Z]{1,2}[0-9][A-Z0-9]?[0-9][ABD-HJLNP-UW-Z]{2}$/.test(code)){
       answer.textContent='Enter a full UK postcode.'
@@ -176,9 +173,6 @@ function map(){
       const arc=Math.sin((a-lat)*rad/2)**2+Math.cos(lat*rad)*Math.cos(a*rad)*Math.sin((b-lon)*rad/2)**2
       const miles=2*3958.7613*Math.asin(Math.sqrt(arc))
       answer.textContent=postcode+' is '+miles.toFixed(2)+' miles away — '+(miles<=5?'inside':'outside')+' our pick-up area.'
-      pin.setAttribute('cx',360+x(b)-cx)
-      pin.setAttribute('cy',220+y(a)-cy)
-      pin.setAttribute('r',10)
     }catch{
       answer.textContent='We couldn’t check this postcode. Please try again later.'
     }finally{button.disabled=false}
