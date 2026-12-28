@@ -24,7 +24,7 @@ def snapshot(db,uid):
 
 def application(env,start):
     path = env['PATH_INFO']
-    headers = [('Cache-Control','no-store'),('X-Content-Type-Options','nosniff'),('Content-Security-Policy',"default-src 'self'; img-src 'self' https://tile.openstreetmap.org; connect-src 'self' https://api.postcodes.io; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'")]
+    headers = [('Cache-Control','no-store'),('X-Content-Type-Options','nosniff'),('Content-Security-Policy',"default-src 'self'; img-src 'self' https://a.basemaps.cartocdn.com; connect-src 'self' https://api.postcodes.io; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'")]
     def send(data,status='200 OK',mime='application/json'):
         if not isinstance(data,bytes):
             data=json.dumps(data).encode()
