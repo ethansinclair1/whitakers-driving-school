@@ -7,7 +7,6 @@ const iso = d => d.toISOString().slice(0,10)
 const shift = (d,n) => new Date(+d+n*86400000)
 const day = (d,options={day:'numeric',month:'short'}) => d.toLocaleDateString('en-GB',{...options,timeZone:'UTC'})
 const when = slot => day(date(slot.slice(0,10)),{weekday:'short',day:'numeric',month:'short',year:'numeric'})+' · '+slot.slice(11)
-const covered = p => Object.hasOwn(data.areas,p.split(' ')[0])
 
 function notify(text){
   clearTimeout(timer)
@@ -46,7 +45,6 @@ function select(slot){
   const u=data.user
   if(!u) return login('login')
   if(data.slots[slot]!=='Free') return show('<h2>Time unavailable</h2><p>Please choose another lesson.</p>')
-  if(!u.admin&&!covered(u.postcode)) return show('<h2>Outside our area</h2><p>We don’t offer pick-up in '+clean(u.postcode)+' yet.</p>')
   show('<h2>'+(u.admin?'Block this time?':'Request lesson')+'</h2><p>'+when(slot)+'</p><form data-action="'+(u.admin?'block':'request')+'"><input type="hidden" name="slot" value="'+slot+'">'+
     (u.admin?'<label>Reason<input name="note" placeholder="Time off"></label>':'<p>Sam Whitaker · Manual Polo<br>90 minutes · £57 · '+clean(u.postcode)+'</p><label>Lesson type<select name="note"><option>First lesson</option><option>Regular lesson</option><option>Mock test</option></select></label><small>Sam will review your request. No payment is taken.</small>')+
     '<button class="primary">'+(u.admin?'Block slot':'Send request')+'</button></form>')
@@ -142,22 +140,49 @@ modal.onsubmit=async e=>{
 }
 $('#staff').onclick=()=>login('staff')
 function map(){
-  const points=[[304,265],[356,207],[217,213],[147,165],[82,111],[215,112],[348,109],[479,113],[112,264],[205,42],[368,42],[65,59]]
-  $('#map').innerHTML='<svg viewBox="0 0 548 310" aria-label="Leeds area map"><path d="M40 65L151 20 375 15 522 95 425 218 305 295 66 279Z" fill="#eef1e8"/><path d="M0 42Q90 88 157 177T330 267T548 294" stroke="#9fcce9" stroke-width="10" fill="none"/><path d="M0 45L310 251 548 80M170 0L310 251 390 0M0 270L310 251 430 310M40 310Q-5 58 286 61T540 235" fill="none" stroke="white" stroke-width="7"/>'+
-    Object.entries(data.areas).map(([key,name],i)=>'<g tabindex="0" role="button" aria-label="'+key+' '+name+'" data-area="'+key+'" transform="translate('+points[i].join(' ')+')"><rect x="-61" y="-21" width="122" height="42" rx="9" stroke="#b5c9b9"/><text text-anchor="middle" y="-3">'+name+'</text><text text-anchor="middle" y="14">'+key+'</text></g>').join('')+'</svg>'
-}
-function mark(key){
-  document.querySelectorAll('[data-area]').forEach(g=>g.classList.toggle('active',g.dataset.area===key))
-  $('#answer').textContent=Object.hasOwn(data.areas,key)?'Yes, we cover '+key+' · '+data.areas[key]+'.':'We don’t currently cover that district.'
-}
-$('#map').onclick=e=>{const g=e.target.closest('g');if(g) mark(g.dataset.area)}
-$('#map').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}}
-$('#check').onsubmit=e=>{
-  e.preventDefault()
-  const m=$('#check input').value.toUpperCase().replace(/\s/g,'').match(/^([A-Z]{1,2}\d[A-Z0-9]?)(\d[ABD-HJLNP-UW-Z]{2})$/)
-  if(!m) return $('#answer').textContent='Enter a full postcode such as LS6 3AB.'
-  code=m[1]+' '+m[2]
-  mark(m[1])
+  const lat=53.8003, lon=-1.5498, rad=Math.PI/180
+  const size=256*2**11
+  const x=l=>size*(l+180)/360
+  const y=l=>size*(1-Math.asinh(Math.tan(l*rad))/Math.PI)/2
+  const cx=x(lon), cy=y(lat), radius=8046.72*size/(40030228.884*Math.cos(lat*rad))
+  const w=720,h=440
+  const root=$('#map')
+  let tiles=''
+  for(let i=Math.floor((cx-w/2)/256);i<=Math.floor((cx+w/2)/256);i++){
+    for(let j=Math.floor((cy-h/2)/256);j<=Math.floor((cy+h/2)/256);j++){
+      tiles+='<image href="https://tile.openstreetmap.org/11/'+i+'/'+j+'.png" x="'+(256*i-cx+w/2)+'" y="'+(256*j-cy+h/2)+'" width="256.3" height="256.3"/>'
+    }
+  }
+  const places=[['Headingley',53.82,-1.578],['Pudsey',53.796,-1.663],['Roundhay',53.837,-1.497],['Morley',53.745,-1.603],['Garforth',53.792,-1.388],['Horsforth',53.84,-1.64],['Rothwell',53.75,-1.48],['Adel',53.855,-1.585]]
+  const labels=places.map(([n,a,b])=>'<text x="'+(360+x(b)-cx)+'" y="'+(220+y(a)-cy)+'" font-size="16" text-anchor="middle">'+n+'</text>').join('')
+  root.innerHTML='<svg viewBox="0 0 720 440" role="img" aria-label="Five miles around Leeds Town Hall">'+labels+tiles+'<circle cx="360" cy="220" r="'+radius+'" fill="#174bea" fill-opacity=".13" stroke="#1649eb" stroke-width="4"/><circle cx="360" cy="220" r="10" fill="#174bea" stroke="white" stroke-width="4"/><rect x="276" y="237" width="168" height="32" rx="6" fill="#101e37"/><text x="360" y="259" font-size="18" fill="white" text-anchor="middle">Leeds Town Hall</text><circle id="pin" r="0" fill="#ed6617" stroke="white" stroke-width="3"/></svg><div style="text-align:right;background:white;padding:3px 9px;font-size:12px"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></div>'
+  $('#check').onsubmit=async e=>{
+    e.preventDefault()
+    const answer=$('#answer'),pin=$('#pin')
+    pin.setAttribute('r',0)
+    code=$('#check input').value.toUpperCase().replaceAll(' ','')
+    if(!/^[A-Z]{1,2}[0-9][A-Z0-9]?[0-9][ABD-HJLNP-UW-Z]{2}$/.test(code)){
+      answer.textContent='Enter a full UK postcode.'
+      return
+    }
+    const button=$('#check button')
+    button.disabled=true
+    answer.textContent='Checking distance…'
+    try{
+      const response=await fetch('https://api.postcodes.io/postcodes/'+code,{signal:AbortSignal.timeout(9000)})
+      if(response.status===404){answer.textContent='Postcode not found. Check the spelling.';return}
+      const {latitude:a,longitude:b,postcode}= (await response.json()).result
+      if(!Number.isFinite(a)||!Number.isFinite(b))throw Error()
+      const arc=Math.sin((a-lat)*rad/2)**2+Math.cos(lat*rad)*Math.cos(a*rad)*Math.sin((b-lon)*rad/2)**2
+      const miles=2*3958.7613*Math.asin(Math.sqrt(arc))
+      answer.textContent=postcode+' is '+miles.toFixed(2)+' miles away — '+(miles<=5?'inside':'outside')+' our pick-up area.'
+      pin.setAttribute('cx',360+x(b)-cx)
+      pin.setAttribute('cy',220+y(a)-cy)
+      pin.setAttribute('r',10)
+    }catch{
+      answer.textContent='We couldn’t check this postcode. Please try again later.'
+    }finally{button.disabled=false}
+  }
 }
 async function refresh(){
   const fresh=await api()
