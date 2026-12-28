@@ -10,7 +10,7 @@ out.mkdir(exist_ok=True)
 for name in ['style.css','polo.png']:
     shutil.copyfile(src/name,out/name)
 html=(src/'index.html').read_text(encoding='utf8').replace('href="/','href="./').replace('src="/','src="./')
-html=html.replace('<body>','<body><div style="background:#101e37;color:white;text-align:center;padding:7px;font-size:14px">Practice site · Bookings stay in this browser only. No real lessons or emails.</div>').replace('Instructor sign in','Try instructor view').replace('Create account','Try learner view')
+html=html.replace('./main.js','./main.js?v=radius5').replace('<body>','<body><div style="background:#101e37;color:white;text-align:center;padding:7px;font-size:14px">Practice site · Bookings stay in this browser only. No real lessons or emails.</div>').replace('Instructor sign in','Try instructor view').replace('Create account','Try learner view')
 (out/'index.html').write_text(html,encoding='utf8')
 js=(src/'main.js').read_text(encoding='utf8')
 js=js[:js.index('async function api')]+'const districts='+json.dumps(AREAS)+', hours='+json.dumps(TIMES)+'\n'+(root/'demo.js').read_text(encoding='utf8')+'\n'+js[js.index('function show'):]
