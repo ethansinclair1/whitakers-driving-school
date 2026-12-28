@@ -14,8 +14,42 @@ function notify(text){
   timer=setTimeout(()=>$('#toast').textContent='',4500)
 }
 const districts={"LS1": "City centre", "LS2": "University", "LS3": "Woodhouse", "LS4": "Burley", "LS5": "Kirkstall", "LS6": "Headingley", "LS7": "Chapel Allerton", "LS8": "Roundhay", "LS12": "Armley", "LS16": "Adel", "LS17": "Moortown", "LS18": "Horsforth"}, hours=["09:00", "11:00", "13:30", "15:30", "17:30"]
-const sample={name:'Alex Green',postcode:'LS6 3AB',email:'alex@example.org'}
+const storeKey='whitakers-v2'
+const sessionKey='whitakers-session'
+const accounts=()=>JSON.parse(localStorage.getItem(storeKey+'-accounts')||'[]')
+async function verifyKey(password,salt){
+  const bytes=new TextEncoder()
+  const key=await crypto.subtle.importKey('raw',bytes.encode(password),'PBKDF2',false,['deriveBits'])
+  const derived=await crypto.subtle.deriveBits({name:'PBKDF2',salt:bytes.encode(salt),iterations:600000,hash:'SHA-256'},key,256)
+  return Array.from(new Uint8Array(derived)).join('-')
+}
+async function signIn(body){
+  const email=body.email.trim().toLowerCase()
+  const list=accounts()
+  let account=list.find(a=>a.email===email)
+  if(body.action==='join'){
+    const name=body.name.trim()
+    const code=body.postcode.toUpperCase().replaceAll(' ','')
+    if(!/^[A-Z]{1,2}[0-9][A-Z0-9]?[0-9][ABD-HJLNP-UW-Z]{2}$/.test(code)) throw Error('Enter a full UK postcode.')
+    if(!/^[^@ ]+@[^@ ]+[.][^@ ]+$/.test(email)||!/^['’.A-Za-z -]{2,70}$/.test(name)) throw Error('Enter your full name and email.')
+    if(body.password.length<10) throw Error('Use at least 10 characters.')
+    if(account) throw Error('This email already has an account. Sign in instead.')
+    const salt=crypto.randomUUID()
+    account={name,email,postcode:code.slice(0,-3)+' '+code.slice(-3),id:crypto.randomUUID(),salt,key:await verifyKey(body.password,salt)}
+    const latest=accounts()
+    if(latest.some(a=>a.email===email)) throw Error('Email already registered.')
+    localStorage.setItem(storeKey+'-accounts',JSON.stringify([...latest,account]))
+  }else if(email==='admin'&&body.password==='password'){
+    account={id:'instructor'}
+  }else if(!account||account.key!==await verifyKey(body.password,account.salt)){
+    throw Error('Incorrect email or password.')
+  }
+  sessionStorage.setItem(sessionKey,JSON.stringify({id:account.id,expires:Date.now()+43200000}))
+  return {}
+}
 async function api(body){
+  if(body?.action==='logout'){sessionStorage.removeItem(sessionKey);return {}}
+  if(['join','login'].includes(body?.action))return signIn(body)
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/London'}).format(new Date())
   const slots={}
   for(let i=1;i<=42;i++){
@@ -23,28 +57,31 @@ async function api(body){
     if(!d.getUTCDay()) continue
     for(const t of hours.slice(0,d.getUTCDay()===6?3:5)) slots[iso(d)+' '+t]='Free'
   }
-  const diary=JSON.parse(localStorage.getItem('whitakers-sample')||'null')||{
+  const diary=JSON.parse(localStorage.getItem(storeKey)||'null')||{
     lessons:Object.keys(slots).filter((_,i)=>i%7===2).map((slot,i)=>({slot,id:i+1,uid:0,name:'Instructor',status:'Booked',note:'Sample lesson'})),messages:[]
   }
-  const admin=sessionStorage.role==='admin'
-  const user=admin?{name:'Instructor',admin:true}:sessionStorage.role==='learner'?sample:null
+  const session=JSON.parse(sessionStorage.getItem(sessionKey)||'{}')
+  const uid=session.expires>Date.now()?session.id:null
+  const admin=uid==='instructor'
+  const profile=accounts().find(a=>a.id===uid)
+  const user=admin?{name:'Instructor',admin:true}:profile?{name:profile.name,email:profile.email,postcode:profile.postcode}:null
   const active=['Pending','Booked','Blocked']
   for(const r of diary.lessons) if(slots[r.slot]&&active.includes(r.status)) slots[r.slot]=r.status
-  if(!body) return {today,slots,times:hours,areas:districts,user,demo:true,lessons:user?diary.lessons.filter(r=>admin||r.uid):[],messages:user?diary.messages:[]}
+  if(!body) return {today,slots,times:hours,areas:districts,user,demo:true,lessons:user?diary.lessons.filter(r=>admin||r.uid===uid):[],messages:user?diary.messages.filter(m=>admin||m.uid===uid):[]}
   const {action,id,slot,note,reply}=body
-  if(action==='logout'){sessionStorage.removeItem('role');return {}}
+  if(!user||(!admin&&!['request','cancel'].includes(action))||(admin&&action==='request'))throw Error('Permission denied.')
   let r
   if(action==='request'||action==='block'){
     if(slots[slot]!=='Free') throw Error('Please choose another time.')
-    r={...(admin?{name:'Instructor'}:sample),slot,note,id:Date.now(),uid:admin?0:1,status:admin?'Blocked':'Pending'}
+    r={...user,slot,note,id:Date.now(),uid:admin?0:uid,status:admin?'Blocked':'Pending'}
     diary.lessons.push(r)
   }else{
     r=diary.lessons.find(x=>String(x.id)===id)
-    if(!r||!active.includes(r.status)) throw Error('Time no longer available.')
+    if(!r||(!admin&&r.uid!==uid)||!active.includes(r.status)||!slots[r.slot]||(action!=='cancel'&&r.status!=='Pending')) throw Error('Time no longer available.')
     r.status={cancel:'Cancelled',decline:'Declined',accept:'Booked'}[action]
   }
-  if(r.uid) diary.messages.unshift({email:sample.email,delivery:'Demo only',body:r.status+' · '+when(r.slot)+' '+(reply||'')})
-  localStorage.setItem('whitakers-sample',JSON.stringify(diary))
+  if(r.uid) diary.messages.unshift({uid:r.uid,email:r.email,delivery:'In-app',body:r.status+' · '+when(r.slot)+' '+(reply||'')})
+  localStorage.setItem(storeKey,JSON.stringify(diary))
   return {}
 }
 document.addEventListener('click',async e=>{
@@ -66,12 +103,18 @@ function show(html){
 }
 $('#close').onclick=()=>{chosen='';modal.close()}
 modal.oncancel=()=>chosen=''
-async function login(kind){
-  sessionStorage.role=kind==='staff'?'admin':'learner'
-  await refresh()
-  if(chosen&&kind!=='staff') return select(chosen)
-  chosen=''
-  $('#desk').scrollIntoView()
+function login(kind){
+  const join=kind==='join'
+  show('<h2>'+(join?'Sign up':'Welcome back')+'</h2>'+
+    (chosen?'<p>'+when(chosen)+'</p>':'')+
+    '<form data-action="'+(join?'join':'login')+'">'+
+    (join?'<label>Full name<input name="name" autocomplete="name" maxlength="70" required></label><label>Pick-up postcode<input name="postcode" value="'+clean(code)+'" autocomplete="postal-code" placeholder="LS20 8BX" required></label>':'')+
+    '<label>'+(join?'Email':'Email or username')+'<input type="'+(join?'email':'text')+'" name="email" autocomplete="username" required></label>'+
+    '<label>Password<input type="password" name="password" required autocomplete="'+(join?'new':'current')+'" '+(join?'minlength="10" placeholder="At least 10 characters"':'')+'></label>'+
+    (join?'<small>Accounts and bookings stay in this browser only. Use sample details and a unique test password. No emails are sent.</small>':'')+
+    '<button class="primary">'+(join?'Sign up':'Sign in')+'</button></form>'+
+    '<button type="button" disabled style="width:100%;margin:0 0 14px">Continue with Google · unavailable</button><button id="switch">'+(join?'Already registered? Sign in':'Create an account')+'</button>')
+  $('#switch').onclick=()=>login(join?'login':'join')
 }
 function select(slot){
   chosen=slot
@@ -128,16 +171,16 @@ document.addEventListener('click',e=>{
   const id=e.target.parentElement.dataset.id
   const r=data.lessons.find(l=>String(l.id)===id)
   show('<h2>'+({accept:'Accept request?',decline:'Decline request?',cancel:r.status==='Blocked'?'Reopen time?':'Cancel lesson?'})[action]+'</h2><p>'+when(r.slot)+'</p><form data-action="'+action+'"><input type="hidden" name="id" value="'+id+'">'+
-    (data.user.admin&&r.uid?'<label>Demo message (sample text only)<textarea name="reply" maxlength="300"></textarea></label>':'')+'<button class="primary">Confirm</button></form>')
+    (data.user.admin&&r.uid?'<label>Message to learner (optional)<textarea name="reply" maxlength="300"></textarea></label>':'')+'<button class="primary">Confirm</button></form>')
 })
 function dashboard(){
   const u=data.user
   $('#home').hidden=!!u
   $('#desk').hidden=!u
-  $('#account').innerHTML=u?'<button id="mine">'+(u.admin?'Instructor':'My lessons')+'</button><button id="out">Sign out</button>':'<button id="in">Instructor</button><button id="join">Try learner view</button>'
+  $('#account').innerHTML=u?'<button id="mine">'+(u.admin?'Instructor':'My lessons')+'</button><button id="out">Sign out</button>':'<button id="in">Sign in</button><button id="join">Sign up</button>'
   if(!u){
     $('#desk').innerHTML=''
-    $('#in').onclick=()=>login('staff')
+    $('#in').onclick=()=>login('login')
     $('#join').onclick=()=>login('join')
     return
   }
@@ -149,7 +192,7 @@ function dashboard(){
   $('#desk').innerHTML='<div class="tag">'+(u.admin?'Instructor diary':clean(u.name)+' / '+clean(u.postcode))+'</div><div class="row"><h2>'+(u.admin?'Requests & lessons':'My lessons')+'</h2>'+
     (u.admin?'<a class="primary" href="#" id="csv">Download spreadsheet ↓</a>':'<a class="primary" href="#times">Find a lesson ↓</a>')+'</div>'+
     (current.map(card).join('')||'<p>No upcoming lessons.</p>')+
-    '<details '+(data.messages.length&&!u.admin?'open':'')+'><summary>'+(u.admin?'Simulated emails':'Messages')+' ('+data.messages.length+')</summary>'+
+    '<details '+(data.messages.length&&!u.admin?'open':'')+'><summary>'+(u.admin?'Booking updates':'Messages')+' ('+data.messages.length+')</summary>'+
     (data.messages.map(m=>'<p>'+clean(m.body)+(u.admin?' · '+clean(m.email)+' · '+clean(m.delivery):'')+'</p>').join('')||'<p>No messages yet.</p>')+'</details><details><summary>History ('+old.length+')</summary>'+old.map(card).join('')+'</details>'
 }
 modal.onsubmit=async e=>{
@@ -161,7 +204,7 @@ modal.onsubmit=async e=>{
     const result=await api(body)
     modal.close()
     await refresh()
-    if(['login','join'].includes(action)&&chosen) return select(chosen)
+    if(['login','join'].includes(action)&&chosen&&!data.user?.admin) return select(chosen)
     chosen=''
     $('#desk').scrollIntoView()
     notify(result.synced===false?'Saved. Close the desktop CSV to allow updates.':({login:'Signed in',join:'Account created',request:'Request sent',block:'Time blocked',accept:'Lesson confirmed',decline:'Request declined',cancel:'Time released'})[action])
@@ -171,9 +214,9 @@ modal.onsubmit=async e=>{
     if(!modal.open) notify('Please refresh to see your latest bookings.')
   }
 }
-$('#staff').onclick=()=>login('staff')
+
 function map(){
-  const lat=53.8003, lon=-1.5498, rad=Math.PI/180
+  const lat=53.876, lon=-1.715, rad=Math.PI/180
   const size=256*2**11
   const x=l=>size*(l+180)/360
   const y=l=>size*(1-Math.asinh(Math.tan(l*rad))/Math.PI)/2
@@ -183,16 +226,13 @@ function map(){
   let tiles=''
   for(let i=Math.floor((cx-w/2)/256);i<=Math.floor((cx+w/2)/256);i++){
     for(let j=Math.floor((cy-h/2)/256);j<=Math.floor((cy+h/2)/256);j++){
-      tiles+='<image href="https://tile.openstreetmap.org/11/'+i+'/'+j+'.png" x="'+(256*i-cx+w/2)+'" y="'+(256*j-cy+h/2)+'" width="256.3" height="256.3"/>'
+      tiles+='<image href="https://a.basemaps.cartocdn.com/light_nolabels/11/'+i+'/'+j+'.png" x="'+(256*i-cx+w/2)+'" y="'+(256*j-cy+h/2)+'" width="256.3" height="256.3"/>'
     }
   }
-  const places=[['Headingley',53.82,-1.578],['Pudsey',53.796,-1.663],['Roundhay',53.837,-1.497],['Morley',53.745,-1.603],['Garforth',53.792,-1.388],['Horsforth',53.84,-1.64],['Rothwell',53.75,-1.48],['Adel',53.855,-1.585]]
-  const labels=places.map(([n,a,b])=>'<text x="'+(360+x(b)-cx)+'" y="'+(220+y(a)-cy)+'" font-size="16" text-anchor="middle">'+n+'</text>').join('')
-  root.innerHTML='<svg viewBox="0 0 720 440" role="img" aria-label="Five miles around Leeds Town Hall">'+labels+tiles+'<circle cx="360" cy="220" r="'+radius+'" fill="#174bea" fill-opacity=".13" stroke="#1649eb" stroke-width="4"/><circle cx="360" cy="220" r="10" fill="#174bea" stroke="white" stroke-width="4"/><rect x="276" y="237" width="168" height="32" rx="6" fill="#101e37"/><text x="360" y="259" font-size="18" fill="white" text-anchor="middle">Leeds Town Hall</text><circle id="pin" r="0" fill="#ed6617" stroke="white" stroke-width="3"/></svg><div style="text-align:right;background:white;padding:3px 9px;font-size:12px"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></div>'
+  root.innerHTML='<svg viewBox="0 0 720 440" role="img" aria-label="Five miles around Guiseley">'+tiles+'<circle cx="360" cy="220" r="'+radius+'" fill="#174bea" fill-opacity=".13" stroke="#1649eb" stroke-width="4"/></svg><div style="text-align:right;background:white;padding:3px 9px;font-size:12px"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · <a href="https://carto.com/attributions">CARTO</a></div>'
   $('#check').onsubmit=async e=>{
     e.preventDefault()
-    const answer=$('#answer'),pin=$('#pin')
-    pin.setAttribute('r',0)
+    const answer=$('#answer')
     code=$('#check input').value.toUpperCase().replaceAll(' ','')
     if(!/^[A-Z]{1,2}[0-9][A-Z0-9]?[0-9][ABD-HJLNP-UW-Z]{2}$/.test(code)){
       answer.textContent='Enter a full UK postcode.'
@@ -209,9 +249,6 @@ function map(){
       const arc=Math.sin((a-lat)*rad/2)**2+Math.cos(lat*rad)*Math.cos(a*rad)*Math.sin((b-lon)*rad/2)**2
       const miles=2*3958.7613*Math.asin(Math.sqrt(arc))
       answer.textContent=postcode+' is '+miles.toFixed(2)+' miles away — '+(miles<=5?'inside':'outside')+' our pick-up area.'
-      pin.setAttribute('cx',360+x(b)-cx)
-      pin.setAttribute('cy',220+y(a)-cy)
-      pin.setAttribute('r',10)
     }catch{
       answer.textContent='We couldn’t check this postcode. Please try again later.'
     }finally{button.disabled=false}
@@ -222,7 +259,7 @@ async function refresh(){
   if(JSON.stringify(data)===JSON.stringify(fresh)) return
   if(data?.user&&fresh.messages.length>data.messages.length) notify('Your account has an update.')
   data=fresh
-  $('#mode').textContent=data.demo?'Practice site · Sample data only':'Manual driving lessons'
+  $('#mode').textContent=data.demo?'Guiseley · West Yorkshire':'Manual driving lessons'
   dashboard()
   calendar()
 }
