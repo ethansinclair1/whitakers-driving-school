@@ -113,10 +113,6 @@ def change(db,uid,action,p):
             raise ValueError('Choose a future time from the timetable.')
         if action=='block' and uid!=0 or action=='request' and uid==0:
             raise PermissionError
-        if uid:
-            code = db.execute('SELECT postcode FROM users WHERE id=?',(uid,)).fetchone()[0]
-            if code.split()[0] not in AREAS:
-                raise ValueError('Your postcode is outside our pick-up area.')
         state = 'Pending' if uid else 'Blocked'
         try:
             db.execute('INSERT INTO bookings VALUES(NULL,?,?,?,?)',(slot,uid,state,p.get('note','')[:240]))

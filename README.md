@@ -21,7 +21,7 @@ Without SMTP the app saves .eml files in data/outbox. To deliver new mail set SM
 
 ## Before hosting
 
-This is an interview demo. Replace the fictional school, instructor, generated car photo, price, opening times and district list. The schematic is approximate. Validation checks postcode format and district membership, not individual addresses. Payments collect no information.
+This is an interview demo. Replace the fictional school, instructor, generated car photo, price, opening times and district list. The map shows five miles around Leeds Town Hall using OpenStreetMap. The optional Postcodes.io check uses postcode centres. The instructor verifies exact pick-up eligibility before approval. Payments collect no information.
 
 For a staging deployment use a Python host with HTTPS, a persistent disk, zoneinfo data and a single Gunicorn worker. Set SCHOOL_DATA to a private directory separate from demo data, unset SCHOOL_DEMO and set SCHOOL_ADMIN to a unique random secret of at least 16 characters. Run `gunicorn 'app:init()' --workers 1`. Never expose the local demo server. On a remote host use the authenticated CSV download or configure a secure synchronised folder via SCHOOL_CSV. A hosted server cannot write directly to a separate PC.
 

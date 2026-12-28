@@ -89,7 +89,8 @@ class BookingTests(unittest.TestCase):
 
     def test_validation(self):
         self.join(code='LS20 3AB')
-        self.call('Sam','request',slot=self.slot,expected=400)
+        self.call('Sam','request',slot=self.slot)
+        self.assertEqual(self.call()['slots'][self.slot],'Pending')
         self.call('Sam','request',slot='1992-01-01 09:00',expected=400)
         self.call('','request',slot=self.slot,expected=403)
         with self.assertRaises(RuntimeError):
