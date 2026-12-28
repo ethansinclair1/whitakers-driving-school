@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Whitaker’s Driving School — Manual lessons in Leeds</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/main.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<a href="#" class="logo" aria-label="Whitaker’s home"><svg viewBox="0 0 50 42" width="46" aria-hidden="true"><path fill="#1649eb" d="M0 4H10L14 26 23 4H31L34 26 41 4H50L37 39H27L24 19 16 39H6Z"/></svg><span>Whitaker’s<small>DRIVING SCHOOL</small></span></a>
+<nav><a href="#times">Timetable</a><a href="#lessons">Lessons &amp; prices</a><a href="#areas">Areas covered</a><a href="#faq">FAQs</a></nav>
+<div id="account"></div>
+</div></header>
+<main>
+<section id="home" class="wrap hero">
+<div><div class="tag"><i></i> Leeds, West Yorkshire</div>
+<h1>Learn to drive<br>in <em>Leeds.<svg viewBox="0 0 230 17"><path d="M2 14Q90 -3 227 8" fill="none" stroke="#ffcb35" stroke-width="8"/></svg></em></h1>
+<p>One instructor, one familiar car. Learn at your pace with 90-minute manual lessons and pick-up from home, work or uni.</p>
+<a class="primary" href="#times">Find a lesson <b>↗</b></a><a class="link" href="#areas">Check my postcode</a></div>
+<figure><img src="/polo.png" alt="Blue learner Volkswagen Polo on a tree-lined street in Leeds"><figcaption><span>£57</span> / 90 min</figcaption></figure>
+</section>
+<section id="desk" class="wrap" hidden></section>
+<section id="times"><div class="wrap">
+<div class="row"><h2>Lesson timetable</h2><div class="arrows"><button id="prev" aria-label="Previous week">←</button><strong id="week"></strong><button id="next" aria-label="Next week">→</button></div></div>
+<div class="key"><span>Available</span><span>Pending</span><span>Booked</span><span>Unavailable</span></div>
+<div id="calendar" tabindex="0" aria-label="Weekly lesson times"></div>
+<p id="instruction"></p></div></section>
+<section id="lessons" class="wrap split"><div><div class="tag">Your lessons</div><h2>Meet Sam &amp;<br>the blue Polo.</h2><p>Sam Whitaker teaches every lesson in a dual-control manual Volkswagen Polo. Start on quiet streets, then build up to the Headingley traffic and Leeds city centre at your own pace.</p><a class="primary" href="#times">Choose a time <b>↑</b></a></div>
+<div><article><h3>First lesson <span>£57</span></h3>Get comfortable with the controls, moving off and stopping.</article><article><h3>Regular lesson <span>£57</span></h3>Work on junctions, roundabouts, parking or a route you find difficult.</article><article><h3>Mock test <span>£57</span></h3>Practise independent driving and finish with a feedback session.</article><small>All sessions last 90 minutes. Pick-up is included.</small></div></section>
+<section id="areas"><div class="wrap split"><div><div class="tag">Pick-up areas</div><h2>Do we cover<br>your street?</h2><p>Check your postcode district before choosing a time. We’ll arrange the exact meeting point after confirmation.</p><form id="check"><input aria-label="Postcode" placeholder="e.g. LS6 3AB" required maxlength="10"><button class="primary">Check</button></form><p role="status" id="answer"></p></div><div><div id="map"></div><small>Leeds pick-up districts · Schematic map · Select a label to check an area.</small></div></div></section>
+<section id="faq" class="wrap split"><h2>Before you book</h2><div>
+<details><summary>Is my lesson confirmed straight away?</summary><p>A request holds your time while Sam checks the route. Look in My lessons for confirmation and messages.</p></details>
+<details><summary>What should I bring?</summary><p>Bring your provisional driving licence, comfortable shoes and any glasses you use for driving.</p></details>
+<details><summary>How do I change my lesson?</summary><p>Open My lessons, cancel your upcoming time and request a new one. The new request needs approval.</p></details>
+<details><summary>How do I pay?</summary><p>Online payments are switched off. No card details are collected.</p></details></div></section>
+</main>
+<footer><div class="wrap row"><strong>WHITAKER’S / LEEDS</strong><span id="mode"></span><button id="staff">Instructor sign in</button></div></footer>
+<dialog><button id="close" aria-label="Close">×</button><div id="content"></div><p id="error" role="alert"></p></dialog>
+<div id="toast" role="status"></div>
+</body></html>
